@@ -1,0 +1,22 @@
+package pack-admin
+
+version = 0.0.1
+
+authors = "Stefan Höck"
+
+brief   = "Administration of pack's package collections"
+
+langversion >= 0.8.0
+
+depends = base >= 0.8.0
+        , elab-util
+        , filepath
+        , getopts
+        , idris2
+        , ilex-toml
+
+main       = Pack.Admin.Main
+
+executable = pack-admin
+
+sourcedir  = "src"

@@ -1,0 +1,22 @@
+package micropack
+
+version = 0.0.1
+
+authors = "Stefan Höck"
+
+brief   = "Minimalistic installer for pack"
+
+langversion >= 0.8.0
+
+depends = base >= 0.8.0
+        , elab-util
+        , filepath
+        , getopts
+        , idris2
+        , ilex-toml
+
+main       = MicroPack
+
+executable = micropack
+
+sourcedir  = "src"
