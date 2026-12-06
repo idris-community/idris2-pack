@@ -1,0 +1,152 @@
+---
+name: Build
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - '**'
+  pull_request:
+    branches:
+      - main
+
+permissions: read-all
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build pack with Idris2 latest
+    runs-on: ubuntu-latest
+    env:
+      PACK_USER_DIR: /root/.config/pack
+      PACK_STATE_DIR: /root/.local/state/pack
+      PACK_CACHE_DIR: /root/.cache/pack
+      PACK_BIN_DIR: /root/.local/bin
+    strategy:
+      fail-fast: false
+    container: ghcr.io/stefan-hoeck/idris2-pack:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v2
+      - name: Build lib
+        run: /root/.local/bin/pack --no-prompt typecheck pack.ipkg
+      - name: Build admin
+        run: /root/.local/bin/pack --no-prompt typecheck pack-admin.ipkg
+      - name: Build micropack
+        run: /root/.local/bin/pack --no-prompt typecheck micropack.ipkg
+
+#  micropack:
+#    name: Bootstrap with micropack
+#    runs-on: ubuntu-latest
+#    env:
+#      PACK_USER_DIR: /home/runner/.config/pack
+#      PACK_STATE_DIR: /home/runner/.local/state/pack
+#      PACK_CACHE_DIR: /home/runner/.cache/pack
+#      PACK_BIN_DIR: /home/runner/.local/bin
+#    steps:
+#      - name: Checkout
+#        uses: actions/checkout@v4
+#      - name: Install scheme
+#        run: |
+#          sudo apt-get update
+#          sudo apt-get install --yes chezscheme libgmp3-dev nodejs
+#      - name: Run installation script
+#        run: |
+#          make micropack SCHEME=chezscheme
+#      - name: Install application
+#        run: |
+#          /home/runner/.local/bin/pack --verbose install graph
+#      - name: Run examples
+#        run: |
+#          cd example1
+#          /home/runner/.local/bin/pack run chem-formula-example-test -n 1000
+#          cd ../example2
+#          /home/runner/.local/bin/pack run chem-smiles-example-test -n 1000
+#
+#  micropack-racket:
+#    name: Bootstrap with micropack-racket
+#    runs-on: ubuntu-latest
+#    env:
+#      PACK_USER_DIR: /home/runner/.config/pack
+#      PACK_STATE_DIR: /home/runner/.local/state/pack
+#      PACK_CACHE_DIR: /home/runner/.cache/pack
+#      PACK_BIN_DIR: /home/runner/.local/bin
+#    steps:
+#      - name: Checkout
+#        uses: actions/checkout@v4
+#      - name: Install scheme
+#        run: |
+#          sudo apt-get update
+#          sudo apt-get install --yes racket libgmp3-dev nodejs
+#      - name: Run installation script
+#        run: |
+#          make micropack-racket
+#      - name: Install application
+#        run: |
+#          /home/runner/.local/bin/pack --verbose install graph
+#      - name: Run examples
+#        run: |
+#          cd example1
+#          /home/runner/.local/bin/pack run chem-formula-example-test -n 1000
+#          cd ../example2
+#          /home/runner/.local/bin/pack run chem-smiles-example-test -n 1000
+#
+#  shellscript:
+#    name: Bootstrap with the shell script
+#    runs-on: ubuntu-latest
+#    env:
+#      PACK_USER_DIR: /home/runner/.config/pack
+#      PACK_STATE_DIR: /home/runner/.local/state/pack
+#      PACK_CACHE_DIR: /home/runner/.cache/pack
+#      PACK_BIN_DIR: /home/runner/.local/bin
+#    steps:
+#      - name: Checkout
+#        uses: actions/checkout@v4
+#      - name: Install scheme
+#        run: |
+#          sudo apt-get update
+#          sudo apt-get install --yes chezscheme libgmp3-dev nodejs
+#      - name: Run installation script
+#        run: |
+#          echo chezscheme | bash -c ./install.bash
+#      - name: Install application
+#        run: |
+#          /home/runner/.local/bin/pack --verbose install graph
+#      - name: Run examples
+#        run: |
+#          cd example1
+#          /home/runner/.local/bin/pack run chem-formula-example-test -n 1000
+#          cd ../example2
+#          /home/runner/.local/bin/pack run chem-smiles-example-test -n 1000
+#
+#  shellscript-racket:
+#    name: Bootstrap with the shell script and racket
+#    runs-on: ubuntu-latest
+#    env:
+#      PACK_USER_DIR: /home/runner/.config/pack
+#      PACK_STATE_DIR: /home/runner/.local/state/pack
+#      PACK_CACHE_DIR: /home/runner/.cache/pack
+#      PACK_BIN_DIR: /home/runner/.local/bin
+#    steps:
+#      - name: Checkout
+#        uses: actions/checkout@v4
+#      - name: Install scheme
+#        run: |
+#          sudo apt-get update
+#          sudo apt-get install --yes racket libgmp3-dev nodejs
+#      - name: Run installation script
+#        run: |
+#          echo racket | bash -c ./install.bash
+#      - name: Install application
+#        run: |
+#          /home/runner/.local/bin/pack --verbose install graph
+#      - name: Run examples
+#        run: |
+#          cd example1
+#          /home/runner/.local/bin/pack run chem-formula-example-test -n 1000
+#          cd ../example2
+#          pack run chem-smiles-example-test -n 1000
