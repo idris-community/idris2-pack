@@ -56,7 +56,7 @@ ghCommitLink u c@(MkCommit commit)  =
 
 apiLink : PkgName -> String
 apiLink p =
-  "https://stefan-hoeck.github.io/idris2-pack-db/docs/\{p}/docs/index.html"
+  "https://idris-community.github.io/idris2-pack-db/docs/\{p}/docs/index.html"
 
 url : (e : Env) => Package -> URL
 url (Git u _ _ _ _ _ _)        = u

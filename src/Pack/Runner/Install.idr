@@ -592,7 +592,7 @@ update e =
    in do
      info "Updating pack. If this fails, try switching to the latest package collection."
      commit <- maybe (gitLatest packRepo "main") pure packCommit
-     info "Using commit \{commit}"
+     info "Using commit \{commit} from \{packRepo}"
 
      withGit "pack" packRepo commit True $ \dir => do
        let ipkg := MkF dir "pack.ipkg"
