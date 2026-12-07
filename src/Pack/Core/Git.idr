@@ -7,6 +7,15 @@ import Pack.Core.Types
 
 %default total
 
+splitTags : String -> List (Commit, Body)
+splitTags = go [<] . filter ("" /=) . forget . split isSpace
+  where
+    go : SnocList (Commit,Body) -> List String -> List (Commit,Body)
+    go sp (c::b::rem) =
+     let Just bdy := Body.parse "\{substr 10 14 b}.toml" | Nothing => go sp rem
+      in go (sp:< (fromString c, bdy)) rem
+    go sp _ = sp <>> []
+
 ||| (Temporary) Directory to use for a Git project.
 export %inline
 gitTmpDir : TmpDir => (pkg : PkgName) -> Path Abs
@@ -56,11 +65,9 @@ parameters {auto has : HasIO io}
   ||| We use this to extract the name of the latest nightly from the pack
   ||| collection.
   export covering
-  gitLatestTag : (url : URL) -> EitherT PackErr io (Commit, Body)
-  gitLatestTag url = Prelude.do
-    s <- sysRun ["git", "ls-remote", "--sort=-refname", "-t", "--refs", url]
-    pure (?extractCommit s)
-
+  gitTags : (url : URL) -> EitherT PackErr io (List (Commit, Body))
+  gitTags url =
+    splitTags <$> sysRun ["git", "ls-remote", "--sort=-refname", "-t", "--refs", url]
 
   ||| Clone a git repository into `dir`, switch to the
   ||| given commit and run the given action.

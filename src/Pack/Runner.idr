@@ -200,7 +200,7 @@ runConfiguredCmd cd mc fetch = go
     go (Completion ** [a,b])  = env mc fetch >>= complete a b
     go (Query  ** [MkQ m s])  = env mc fetch >>= query m s
     go (Fuzzy ** [MkFQ m s])  = idrisEnv mc fetch >>= fuzzy m s
-    go (UpdateDB ** [])       = updateDB
+    go (UpdateDB ** [])       = updateDB Nothing
     go (CollectGarbage ** []) = env mc fetch >>= garbageCollector
     go (Run ** [p,args])      = idrisEnv mc fetch >>= runApp !(refinePkg p) args
     go (Test ** [p,args])     = idrisEnv mc fetch >>= runTest p args

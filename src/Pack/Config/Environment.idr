@@ -351,36 +351,36 @@ getPackDirs = do
 
 ||| Update the package database.
 export
-updateDB : HasIO io => TmpDir => PackDirs => EitherT PackErr io ()
-updateDB = do
-  rmDir dbDir
-  (commit, body) <- gitLatestTag dbRepo
-  withGit packDB dbRepo commit True $ \d => do
-    copyFile (d /> "latest.toml") (dbDir /> body)
-    copyFile (d /> "HEAD.toml") (dbDir /> "HEAD.toml")
+updateDB : HasIO io => TmpDir => PackDirs => Maybe DBName -> EitherT PackErr io ()
+updateDB mdb = do
+  ps <- gitTags dbRepo
+  for_ (find (matches . snd) ps) $ \(commit,body) =>
+    withGit packDB dbRepo commit True $ \d => do
+      copyFile (d /> "latest.toml") (dbDir /> body)
+      copyFile (d /> "HEAD.toml") (dbDir /> "HEAD.toml")
+
+  where
+    matches : Body -> Bool
+    matches b = maybe True ((b ==) . value) mdb
 
 ||| Extract the name of the latest collection from a directory
 export
 latestCollection : HasIO io => (dir : Path Abs) -> EitherT PackErr io DBName
 latestCollection dir = do
-  (x :: xs) <- filter ("HEAD.toml" /=) <$> tomlFiles dir
-    | [] => pure Head
-  pure
-    . maybe Head MkDBName
-    . fileStem
-    $ foldl max x xs
+  (x :: xs) <- filter ("HEAD.toml" /=) <$> tomlFiles dir | [] => pure Head
+  pure . maybe Head MkDBName . fileStem $ foldl max x xs
 
 ||| Update the package database.
 export
 copyLatest : HasIO io => TmpDir => PackDirs => EitherT PackErr io DBName
-copyLatest = updateDB >> latestCollection dbDir
+copyLatest = updateDB Nothing >> latestCollection dbDir
 
 ||| Loads the name of the default collection (currently the latest
 ||| nightly)
 export
 defaultColl : HasIO io => TmpDir => PackDirs => EitherT PackErr io DBName
 defaultColl = do
-  when !(missing dbDir) updateDB
+  when !(missing dbDir) (updateDB Nothing)
   latestCollection dbDir
 
 ||| Resolve a meta commit by fetching the hash of the latest commit
@@ -546,7 +546,7 @@ loadDB :
   -> MetaConfig
   -> EitherT PackErr io MetaDB
 loadDB mc = do
-  when !(missing dbDir) updateDB
+  updateDB (Just mc.collection)
   debug "reading package collection"
   raw <- readFromTOML MetaDB dbFile
   case fileStem dbFile of
