@@ -9,12 +9,12 @@ import Pack.Core.Types
 ||| TODO: This should become a command line argument
 export
 dbRepo : URL
-dbRepo = "https://github.com/stefan-hoeck/idris2-pack-db"
+dbRepo = "https://github.com/idris-community/idris2-pack-db"
 
 ||| Default URL of pack repository
 export
 defaultPackRepo : URL
-defaultPackRepo = "https://github.com/stefan-hoeck/idris2-pack"
+defaultPackRepo = "https://github.com/idris-community/idris2-pack"
 
 ||| Default branch of the pack repository
 export
