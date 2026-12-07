@@ -1,4 +1,4 @@
-export OWNER ?= stefan-hoeck
+export OWNER ?= idris-community
 export SCHEME ?= scheme
 export LD_LIBRARY_PATH = micropack
 export DYLD_LIBRARY_PATH = micropack
