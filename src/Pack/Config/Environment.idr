@@ -354,9 +354,10 @@ export
 updateDB : HasIO io => TmpDir => PackDirs => EitherT PackErr io ()
 updateDB = do
   rmDir dbDir
-  commit <- gitLatest dbRepo "main"
-  withGit packDB dbRepo commit True $ \d =>
-    copyDir (d /> "collections") dbDir
+  (commit, body) <- gitLatestTag dbRepo
+  withGit packDB dbRepo commit True $ \d => do
+    copyFile (d /> "latest.toml") (dbDir /> body)
+    copyFile (d /> "HEAD.toml") (dbDir /> "HEAD.toml")
 
 ||| Extract the name of the latest collection from a directory
 export
@@ -372,13 +373,7 @@ latestCollection dir = do
 ||| Update the package database.
 export
 copyLatest : HasIO io => TmpDir => PackDirs => EitherT PackErr io DBName
-copyLatest = do
-  commit <- gitLatest dbRepo "main"
-  withGit packDB dbRepo commit True $ \d => do
-    db <- latestCollection (d /> "collections")
-    let body := cast {to = Body} db <+> ".toml"
-    copyFile (d /> "collections" /> body) (dbDir /> body)
-    pure db
+copyLatest = updateDB >> latestCollection dbDir
 
 ||| Loads the name of the default collection (currently the latest
 ||| nightly)

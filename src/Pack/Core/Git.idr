@@ -50,6 +50,18 @@ parameters {auto has : HasIO io}
   gitLatest url b =
     MkCommit . fst . break isSpace <$> sysRun ["git", "ls-remote", url, b]
 
+  ||| Query a Git repo for the name of the lexicographically latest tag
+  ||| and its commit hash.
+  |||
+  ||| We use this to extract the name of the latest nightly from the pack
+  ||| collection.
+  export covering
+  gitLatestTag : (url : URL) -> EitherT PackErr io (Commit, Body)
+  gitLatestTag url = Prelude.do
+    s <- sysRun ["git", "ls-remote", "--sort=-refname", "-t", "--refs", url]
+    pure (?extractCommit s)
+
+
   ||| Clone a git repository into `dir`, switch to the
   ||| given commit and run the given action.
   export
