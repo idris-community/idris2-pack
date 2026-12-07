@@ -293,7 +293,7 @@ namespace Configured
   cmdDesc (Update)     = """
     Update the pack installation by downloading and building
     the current main branch of
-    https://github.com/stefan-hoeck/idris2-pack.
+    https://github.com/idris-community/idris2-pack.
 
     In order to specify a different commit or repository to use, adjust
     settings `pack.url` and `pack.commit` in one of your `pack.toml`
@@ -342,7 +342,7 @@ namespace Configured
 
   cmdDesc (UpdateDB)   = """
     Update the pack data base by downloading the package collections
-    from https://github.com/stefan-hoeck/idris2-pack-db.
+    from https://github.com/idris-community/idris2-pack-db.
     """
 
   cmdDesc (CollectGarbage) = """

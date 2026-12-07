@@ -136,7 +136,7 @@ initToml scheme = """
   [pack]
 
   # Override this to use a custom Git repo for pack
-  # url = "https://github.com/stefan-hoeck/idris2-pack"
+  # url = "https://github.com/idris-community/idris2-pack"
 
   # Override this to use a custom commit and branch for pack
   # commit = "latest:main"
