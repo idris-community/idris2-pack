@@ -39,33 +39,33 @@ jobs:
       - name: Build micropack
         run: /root/.local/bin/pack --no-prompt typecheck micropack.ipkg
 
-#  micropack:
-#    name: Bootstrap with micropack
-#    runs-on: ubuntu-latest
-#    env:
-#      PACK_USER_DIR: /home/runner/.config/pack
-#      PACK_STATE_DIR: /home/runner/.local/state/pack
-#      PACK_CACHE_DIR: /home/runner/.cache/pack
-#      PACK_BIN_DIR: /home/runner/.local/bin
-#    steps:
-#      - name: Checkout
-#        uses: actions/checkout@v4
-#      - name: Install scheme
-#        run: |
-#          sudo apt-get update
-#          sudo apt-get install --yes chezscheme libgmp3-dev nodejs
-#      - name: Run installation script
-#        run: |
-#          make micropack SCHEME=chezscheme
-#      - name: Install application
-#        run: |
-#          /home/runner/.local/bin/pack --verbose install graph
-#      - name: Run examples
-#        run: |
-#          cd example1
-#          /home/runner/.local/bin/pack run chem-formula-example-test -n 1000
-#          cd ../example2
-#          /home/runner/.local/bin/pack run chem-smiles-example-test -n 1000
+micropack:
+  name: Bootstrap with micropack
+  runs-on: ubuntu-latest
+  env:
+    PACK_USER_DIR: /home/runner/.config/pack
+    PACK_STATE_DIR: /home/runner/.local/state/pack
+    PACK_CACHE_DIR: /home/runner/.cache/pack
+    PACK_BIN_DIR: /home/runner/.local/bin
+  steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Install scheme
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes chezscheme libgmp3-dev nodejs
+    - name: Run installation script
+      run: |
+        make micropack SCHEME=chezscheme
+    - name: Install application
+      run: |
+        /home/runner/.local/bin/pack --verbose install graph
+    - name: Run examples
+      run: |
+        cd example1
+        /home/runner/.local/bin/pack run chem-formula-example-test -n 1000
+        cd ../example2
+        /home/runner/.local/bin/pack run chem-smiles-example-test -n 1000
 #
 #  micropack-racket:
 #    name: Bootstrap with micropack-racket
