@@ -80,7 +80,7 @@ check_installed make
 
 # Install package collection
 
-git clone --depth=1 https://github.com/idris-community/idris2-pack-db.git "$CLONES_DIR/idris2-pack-db"
+git clone https://github.com/idris-community/idris2-pack-db.git "$CLONES_DIR/idris2-pack-db"
 pushd "$CLONES_DIR/idris2-pack-db"
 PACKAGE_COLLECTION="$(git tag --sort=-refname | head -n1)"
 cp "HEAD.toml"* "$DB_DIR/HEAD.toml"
