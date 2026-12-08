@@ -594,6 +594,10 @@ update e =
      commit <- maybe (gitLatest packRepo "main") pure packCommit
      info "Using commit \{commit} from \{packRepo}"
 
+     -- if the tmp directory exists, we remove it since the latest commit might be
+     -- out of sync with the one from the pack collection. This can happen with
+     -- micropack installers.
+     rmDir $ gitTmpDir "pack"
      withGit "pack" packRepo commit True $ \dir => do
        let ipkg := MkF dir "pack.ipkg"
        d <- parseLibIpkg ipkg ipkg
