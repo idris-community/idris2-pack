@@ -1,0 +1,27 @@
+package pack-core
+
+version = 0.0.1
+
+authors = "Stefan Höck"
+
+brief   = "Core data types and functionality for pack"
+
+langversion >= 0.8.0
+
+-- script to run before building
+prebuild = "bash version.sh"
+
+postbuild = "bash restore.sh"
+
+depends = base >= 0.8.0
+        , elab-util
+        , filepath
+        , getopts
+        , idris2
+        , ilex-toml
+
+modules = Pack.Core
+        , Pack.Core.Types
+        , Pack.Version
+
+sourcedir  = "src"
