@@ -2,6 +2,10 @@
 
 commit = "latest:main"
 
+[install]
+
+whitelist = ["pack-core"]
+
 [custom.all.pack-core]
 type   = "local"
 path   = "core"
