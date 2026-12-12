@@ -194,8 +194,7 @@ export %inline
 curDir : (cd : CurDir) => Path Abs
 curDir {cd = CD dir} = dir
 
-||| The directory where temporary files and git repos will be
-||| kept.
+||| The directory where temporary files and git repos will be kept.
 public export
 data TmpDir : Type where
   [noHints]
@@ -223,7 +222,6 @@ record TTCVersion where
   version : Maybe Body
 
 ||| Use this when you need access to the current TTC version
-||| only a value of type `TTCVersion` in scope.
 export %inline
 ttcVersion : (ttc : TTCVersion) => Maybe Body
 ttcVersion = ttc.version
@@ -355,22 +353,12 @@ data PkgOrIpkg : Type where
 public export
 data PkgType = PLib | PApp
 
+%runElab derive "PkgType" [Show,Eq,Ord]
+
 export
 Interpolation PkgType where
   interpolate PLib = "lib"
   interpolate PApp = "app"
-
-export
-Eq PkgType where
-  PLib == PLib = True
-  PApp == PApp = True
-  _    == _    = False
-
-export
-Ord PkgType where
-  compare PLib PApp = LT
-  compare PApp PLib = GT
-  compare _    _    = EQ
 
 --------------------------------------------------------------------------------
 --          Install Type
@@ -384,23 +372,12 @@ data InstallType : Type where
   Library : InstallType
   App     : (withWrapperScript : Bool) -> InstallType
 
+%runElab derive "InstallType" [Show,Eq,Ord]
+
 export %inline
 Interpolation InstallType where
   interpolate Library = "library"
   interpolate (App b) = "app"
-
-export
-Eq InstallType where
-  Library == Library = True
-  App b1  == App b2  = b1 == b2
-  _       == _       = False
-
-export
-Ord InstallType where
-  compare Library  (App _)  = LT
-  compare (App _)  Library  = GT
-  compare Library  Library  = EQ
-  compare (App b1) (App b2) = compare b1 b2
 
 --------------------------------------------------------------------------------
 --          DBName
@@ -643,19 +620,7 @@ data LogLevel : Type where
   Warning : LogLevel
   Silence : LogLevel
 
-llToNat : LogLevel -> Nat
-llToNat Debug   = 0
-llToNat Build   = 1
-llToNat Info    = 2
-llToNat Cache   = 3
-llToNat Warning = 4
-llToNat Silence = 5
-
-export
-Eq LogLevel where (==) = (==) `on` llToNat
-
-export
-Ord LogLevel where compare = compare `on` llToNat
+%runElab derive "LogLevel" [Show,Eq,Ord]
 
 export
 Interpolation LogLevel where
