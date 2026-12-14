@@ -86,11 +86,15 @@ FromTOML UserConfig where
 SCHEME_LINE : String
 SCHEME_LINE = "scheme=\"chez\""
 
-replaceLine : String -> String -> String
-replaceLine s = unlines . map (\x => if x == SCHEME_LINE then s else x) . lines
+%macro
+initTomlImpl : (scheme : String) -> Elab String
+initTomlImpl s =
+  maybe "" replaceLine <$> readFile ProjectDir "resources/pack.toml"
+  where
+    replaceLine : String -> String
+    replaceLine = unlines . map (\x => if x == SCHEME_LINE then s else x) . lines
 
 ||| Initial content of an auto-generated `PACK_USER_DIR/pack.toml` file.
-export %macro
-initToml : (scheme : String) -> Elab String
-initToml s =
-  maybe "" (replaceLine s) <$> readFile ProjectDir "resources/pack.toml"
+export %inline
+initToml : (scheme : String) -> String
+initToml s = initTomlImpl s
