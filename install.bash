@@ -246,7 +246,7 @@ collection = "$PACKAGE_COLLECTION"
 EOF
 
 if [ ! -f "$USER_DIR/pack.toml" ]; then
-	sed -e "s/scheme=\"chez\"/scheme=\"$SCHEME\"" "resources/pack.toml" >>"$USER_DIR/pack.toml"
+	sed -e "s/scheme=\"chez\"/scheme=\"$SCHEME\"/" "resources/pack.toml" >>"$USER_DIR/pack.toml"
 fi
 
 # Cleanup
