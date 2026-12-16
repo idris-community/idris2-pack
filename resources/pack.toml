@@ -46,14 +46,6 @@
 # Example: `apps       = [ "idris2-lsp" ]`
 # apps       = []
 
-[pack]
-
-# Override this to use a custom Git repo for pack
-# url = "https://github.com/idris-community/idris2-pack"
-
-# Override this to use a custom commit and branch for pack
-# commit = "latest:main"
-
 [idris2]
 
 # Whether to build Idris2 with its bootstrap compiler.
@@ -126,6 +118,18 @@ scheme="chez"
 # commit = "commit-ref"
 # ipkg = "foo.ipkg"
 
+# Like package `foo` above butt tells pack to use the latest
+# commit of the `main` branch.
+#
+# Note: pack will not automatically fetch the latest commit hash
+# due to performance reasons. In order to force fetching of commit
+# hashes, run `pack fetch`.
+# [custom.all.bar]
+# type = "git"
+# url  = "https://github.com/baz/bar"
+# commit = "latest:main"
+# ipkg = "bar.ipkg"
+
 # Override library `toml` from package collection `nightly-220503`
 # by using a custom commit hash.
 # [custom.nightly-251023.ilex]
@@ -133,6 +137,13 @@ scheme="chez"
 # url    = "https://github.com/stefan-hoeck/idirs2-ilex"
 # commit = "eb7a146f565276f82ebf30cb6d5502e9f65dcc3c"
 # ipkg   = "ilex.ipkg"
+
+# Override the URL and commit hash of pack itself. This is
+# also the information used when updating the pack executable
+# via `pack update`
+# [custom.all.pack]
+# url    = "https://github.com/idris-community/idirs2-pack"
+# commit = "latest:main"
 
 # Uncomment and adjust the following entries to specify the
 # default log level associated with each pack command.

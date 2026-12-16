@@ -249,13 +249,19 @@ resolvedExec (RA p h n d _ exe _) = pkgExec n h p exe
 
 ||| URL of the pack repository to use
 export %inline
-packRepo : (c : Config) => URL
-packRepo = fromMaybe defaultPackRepo c.packURL
+packRepo : (e : Env) => URL
+packRepo =
+  case lookup "pack" e.all of
+    Just (Git u _ _ _ _ _ _) => u
+    _                        => defaultPackRepo
 
 ||| Commit of pack to use
 export %inline
-packCommit : (c : Config) => Maybe Commit
-packCommit = c.packCommit
+packCommit : (e : Env) => Maybe Commit
+packCommit =
+  case lookup "pack" e.all of
+    Just (Git _ c _ _ _ _ _) => Just c
+    _                        => Nothing
 
 ||| True if the path to the scheme executable actually points
 ||| to `racket`.

@@ -164,12 +164,6 @@ record Config_ (f : Type -> Type) (c : Type) where
   ||| All Idris commits mentioned in used configs
   allIdrisCommits : List c
 
-  ||| Custom pack repo
-  packURL      : Maybe URL
-
-  ||| Custom pack branch to use (default is `main`)
-  packCommit   : Maybe c
-
   ||| Scheme executable to use
   scheme       : f FilePath
 
@@ -290,19 +284,15 @@ traverse :  Applicative f
          -> f (Config_ I b)
 traverse g idrisURL cfg =
   let iurl = fromMaybe idrisURL cfg.idrisURL
-      purl = fromMaybe defaultPackRepo cfg.packURL
       ic  = traverse (g iurl) cfg.idrisCommit
       ics = traverse (g iurl) cfg.allIdrisCommits
-      pc  = traverse (g purl) cfg.packCommit
-   in [| adj ic ics pc |]
+   in [| adj ic ics |]
     where adj :  (idrisCommit : Maybe b)
               -> (allidrisCommits : List b)
-              -> (packCommit  : Maybe b)
               -> Config_ I b
-          adj ic ics pc =
+          adj ic ics =
             { idrisCommit     := ic
             , allIdrisCommits := ics
-            , packCommit      := pc
             } cfg
 
 ||| This allows us to use a `Config` in scope when we
@@ -335,8 +325,6 @@ init coll = MkConfig {
   , idrisURL        = Nothing
   , idrisCommit     = Nothing
   , allIdrisCommits = []
-  , packURL         = Nothing
-  , packCommit      = Nothing
   , scheme          = "scheme"
   , bootstrap       = False
   , bootstrapStage3 = True
@@ -375,8 +363,6 @@ update ci cm =
   , idrisURL        = cm.idrisURL <|> ci.idrisURL
   , idrisCommit     = cm.idrisCommit <|> ci.idrisCommit
   , allIdrisCommits = cm.allIdrisCommits <+> ci.allIdrisCommits
-  , packURL         = cm.packURL <|> ci.packURL
-  , packCommit      = cm.packCommit <|> ci.packCommit
   , scheme          = fromMaybe ci.scheme cm.scheme
   , bootstrap       = fromMaybe ci.bootstrap cm.bootstrap
   , bootstrapStage3 = fromMaybe ci.bootstrapStage3 cm.bootstrapStage3
