@@ -366,8 +366,11 @@ updateDB mdb = do
       copyFile (d /> "HEAD.toml") (dbDir /> "HEAD.toml")
 
   where
+    dbFile : Maybe Body
+    dbFile = (<+> ".toml") . value <$> mdb
+
     matches : Body -> Bool
-    matches b = maybe True ((b ==) . value) mdb
+    matches b = maybe True (b ==) dbFile
 
 ||| Extract the name of the latest collection from a directory
 export
