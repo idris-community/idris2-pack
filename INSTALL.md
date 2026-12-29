@@ -76,7 +76,7 @@ all this for you bundled with this repository.
 Here's the installation command to get you started.
 
 ```sh
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/stefan-hoeck/idris2-pack/main/install.bash)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/idris-community/idris2-pack/main/install.bash)"
 ```
 
 You will be asked about the name of your Chez Scheme executable,
@@ -91,7 +91,7 @@ If you don't have `curl` installed, you can - as an alternative -
 clone this GitHub repository and execute the shell script like so:
 
 ```sh
-git clone --depth=1 https://github.com/stefan-hoeck/idris2-pack.git pack
+git clone --depth=1 https://github.com/idris-community/idris2-pack.git pack
 bash -c pack/install.bash
 ```
 ### 2.1. Installation via *micropack*
@@ -100,7 +100,7 @@ As an alternative to the installation script described above,
 you can use the pre-built *micropack* installer bundled with
 this repository. This will install the latest nightly package
 collection (the list of available package collections can be found
-[here](https://github.com/stefan-hoeck/idris2-pack-db/tree/main/collections)).
+[here](https://github.com/idris-community/idris2-pack-db/tree/main/collections)).
 
 Here's the installation command to get you started. This assumes
 the name of your Chez Scheme executable is `scheme`:
