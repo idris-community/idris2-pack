@@ -11,12 +11,8 @@ langversion >= 0.5.1
 depends = base >= 0.5.1
         , chem-core-example
         , chem-formula-example
-        , contrib
         , elab-util
         , hedgehog
-        , pretty-show
-        , prim
-        , sop
 
 sourcedir  = "src"
 
