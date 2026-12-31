@@ -4,7 +4,7 @@ module Text.Smiles.Types
 
 import Chem.Elem
 import Data.Prim.Bits8
-import public Data.Graph
+import public Data.Graph.Indexed
 import Data.String
 
 %default total

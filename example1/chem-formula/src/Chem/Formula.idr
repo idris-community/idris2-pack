@@ -3,43 +3,50 @@ module Chem.Formula
 import Chem.Elem
 import Data.DPair
 import Data.List
-import Data.Maybe.NothingMax
+import Data.Maybe.Upper
 import Data.Nat
 import Data.Prim.String
-import Data.SnocList
+import Derive.Prelude
 
 %default total
 
-||| Ordering elements by Hill notation
-public export
+||| Utility for ordering elements according to Hill notation.
+public export %inline
 hill : Elem -> String
-hill C  = ""
-hill H  = " "
-hill e  = symbol e
+hill C = ""
+hill H = " "
+hill e = symbol e
 
---------------------------------------------------------------------------------
---          Representation of Molecular Formulae
---------------------------------------------------------------------------------
-
+||| Alias for `Upper (<)`: Used as a proof that the first
+||| string comes before the second or that the second
+||| value equals `Nothing`.
 public export
 0 (<): Maybe String -> Maybe String -> Type
-(<) = LT (<)
+(<) = Upper (<)
 
+||| A proof that the first string is less than or equal
+||| to the second string. A `Nothing` is treated as being
+||| greater than all `Just`s.
 public export
 0 (<=): Maybe String -> Maybe String -> Type
 m1 <= m2 = Either (m1 < m2) (m1 === m2)
 
 ||| A provably sorted, normalized representation
-||| of molecular formulae.
+||| of molecular formulae as a list of element-count
+||| pairs.
+|||
+||| This is indexed by the Hill-string of the head element
+||| (if any) to help with the proof of the list being properly
+||| sorted.
 public export
 data Repr : (ix : Maybe String) -> Type where
   Nil : Repr Nothing
   (::) :  {0 ix : _}
        -> (p     : (Elem,Nat))
        -> (ps    : Repr ix)
-       -> (0 prf : Just (hill $ fst p) < ix)
-       => (0 nz  : IsSucc (snd p))
-       => Repr (Just $ hill $ fst p)
+       -> {auto 0 prf : Just (hill $ fst p) < ix}
+       -> {auto 0 nz  : IsSucc (snd p)}
+       -> Repr (Just $ hill $ fst p)
 
 --------------------------------------------------------------------------------
 --          Merging Formulae
@@ -54,6 +61,9 @@ record MergeRes (h1,h2 : Maybe String) where
   {0 hx  : Maybe String}
   repr   : Repr hx
   0 prf  : Either (h1 === hx) (h2 === hx)
+
+0 trans_LT_EQ : {0 lt : _} -> Transitive a lt => lt x y -> y === z -> lt x z
+trans_LT_EQ w Refl = w
 
 %inline
 prepLT : (p : (Elem,Nat))
@@ -95,19 +105,21 @@ prepEQ p eq (MR ps prf) =
 plusSucc (S k) n = ItIsSucc
 plusSucc Z n impossible
 
-||| Merges to molecular formulae
+||| Merges to molecular formulae making sure by design that the
+||| result ist still normalized, that is, entries are ordered
+||| according to Hill notation, and all counts are positive.
 export
 merge : Repr h1 -> Repr h2 -> MergeRes h1 h2
-merge xs@(p :: ps) ys@(q :: qs) =
-  case comp (hill $ fst p) (hill $ fst q) of
-    LT prf _   _   => prepLT p $ merge ps ys
-    EQ _   prf _   =>
-      let 0 nz := plusSucc (snd p) (snd q)
-       in prepEQ (fst p, snd p + snd q) prf $ merge ps qs
-    GT _   _   prf => prepGT q $ merge xs qs
+merge xs@(p :: ps) ys@(q :: qs) = case comp (hill $ fst p) (hill $ fst q) of
+  LT prf _   _   => prepLT p $ merge ps ys
+  EQ _   prf _   =>
+    let 0 nz := plusSucc (snd p) (snd q)
+     in prepEQ (fst p, snd p + snd q) prf $ merge ps qs
+  GT _   _   prf => prepGT q $ merge xs qs
 merge y [] = MR y (Left Refl)
 merge [] y = MR y (Right Refl)
 
+||| Extract the key-value pairs from a molecular formula.
 export
 pairs : Repr h1 -> List (Elem,Nat)
 pairs (h :: t) = h :: pairs t
@@ -117,7 +129,7 @@ pairs []       = []
 --          Comparisons
 --------------------------------------------------------------------------------
 
-||| Heterogeneous comparison
+||| Heterogeneous comparison of molecular formulae
 public export
 hcomp : Repr h1 -> Repr h2 -> Ordering
 hcomp (p :: ps) (q :: qs) = case compare (hill $ fst p) (hill $ fst q) of
@@ -129,7 +141,7 @@ hcomp []        []        = EQ
 hcomp []        _         = LT
 hcomp _         []        = GT
 
-||| Heterogeneous equality
+||| Heterogeneous equality between molecular formulae
 public export
 heq : Repr h1 -> Repr h2 -> Bool
 heq x y = hcomp x y == EQ
@@ -149,28 +161,31 @@ contains_ [] _  = False
 --          Formula
 --------------------------------------------------------------------------------
 
-||| A data type for canonical molecular formula.
-||| This is just a convenient wrapper around `Repr minIndex`.
+||| A provably normalized molecular formula.
+|||
+||| This is just a wrapper around `Repr mx`, the representation of a
+||| molecular formula as a provably sorted list of pairs.
 public export
 record Formula where
-  constructor FO
-  pairs : Repr minIndex
+  constructor F
+  {0 mx : Maybe String}
+  pairs : Repr mx
 
 public export %inline
 Eq Formula where
-  FO x == FO y = heq x y
+  F x == F y = heq x y
 
 public export %inline
 Ord Formula where
-  compare (FO x) (FO y) = hcomp x y
+  compare (F x) (F y) = hcomp x y
 
 showPair : (Elem,Nat) -> String
-showPair (e, 1) = show e
-showPair (e, n) = show e ++ show n
+showPair (e, 1) = symbol e
+showPair (e, n) = symbol e ++ show n
 
 export
 Show Formula where
-  show (FO ps) = fastConcat $ map showPair (pairs ps)
+  show (F ps) = fastConcat $ map showPair (pairs ps)
 
 export %inline
 Interpolation Formula where
@@ -178,19 +193,35 @@ Interpolation Formula where
 
 export %inline
 Semigroup Formula where
-  FO x <+> FO y = FO (repr $ merge x y)
+  F x <+> F y = F (repr $ merge x y)
 
 export %inline
 Monoid Formula where
-  neutral = FO []
+  neutral = F []
 
+||| Creates a molecular formula with the given element and count.
 export %inline
-singleton : Elem -> (n : Nat) -> (0 prf : IsSucc n) => Formula
-singleton e n = FO [(e,n)]
+singleton : Elem -> (n : Nat) -> Formula
+singleton e 0     = F []
+singleton e (S n) = F [(e,S n)]
 
+||| True, if the first `Formula` contains at least the atoms listed
+||| in the second formula, that is, all elements in the second formula
+||| apear at the same or a higher count in the first.
 export %inline
 contains : Formula -> Formula -> Bool
-contains (FO x) (FO y) = contains_ x y
+contains (F x) (F y) = contains_ x y
+
+||| Inserts an element plus count into a molecular formula.
+export
+insert : Elem -> Nat -> Formula -> Formula
+insert el 0 f = f
+insert el n f = singleton el n <+> f
+
+||| Inserts an element at count 1 into a molecular formula.
+export
+insertElem : Elem -> Formula -> Formula
+insertElem el f = singleton el 1 <+> f
 
 --------------------------------------------------------------------------------
 --          Parsing Formulae
@@ -226,16 +257,17 @@ readFormula = go Lin . unpack
            in go (sx :< (e,n)) $ assert_smaller cs cs3
 
 --------------------------------------------------------------------------------
---          Examples
+--          Tests
 --------------------------------------------------------------------------------
 
-ethanol : Formula
-ethanol = FO [ (C,2), (H,6), (O,1) ]
+0 containsTest1 : contains (F [(C,2),(H,6), (O,1)]) (F [(H,2),(O,1)]) === True
+containsTest1 = Refl
 
-failing "Can't find an implementation for LT (<)"
-  ethanolWrong : Formula
-  ethanolWrong = FO [ (O,1), (C,2), (H,6) ]
+0 containsTest2 : contains (F [(H,1),(F,1)]) (F [(H,2),(O,1)]) === False
+containsTest2 = Refl
 
-failing "Can't find an implementation for IsSucc"
-  ethanolWrong2 : Formula
-  ethanolWrong2 = FO [ (C,2), (H,6), (O,1), (P,0) ]
+0 containsTest3 : contains (F []) (F [(H,2)]) === False
+containsTest3 = Refl
+
+0 containsTest4 : contains (F []) (F []) === True
+containsTest4 = Refl

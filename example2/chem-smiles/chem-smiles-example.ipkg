@@ -11,8 +11,7 @@ langversion >= 0.5.1
 depends = base >= 0.5.1
         , chem-core-example
         , chem-formula-example
-        , graph
-        , prim
+        , indexed-graph
 
 modules = Data.List.Suffix
         , Text.Parser.Util

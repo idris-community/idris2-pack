@@ -12,13 +12,8 @@ depends = base >= 0.5.1
         , chem-core-example
         , chem-formula-example
         , chem-smiles-example
-        , contrib
         , elab-util
-        , graph
         , hedgehog
-        , pretty-show
-        , prim
-        , sop
 
 sourcedir  = "src"
 
