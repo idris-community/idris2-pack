@@ -26,7 +26,7 @@ we specify the *chem-core-example* dependency:
 ```toml
 [custom.all.chem-core-example]
 type   = "github"
-url    = "https://github.com/stefan-hoeck/idris2-pack"
+url    = "https://github.com/idris-community/idris2-pack"
 commit = "latest:main"
 ipkg   = "example1/chem-core/chem-core-example.ipkg"
 ```
@@ -50,7 +50,7 @@ it as it can significantly slow down pack:
 ```toml
 [custom.all.chem-formula-example]
 type   = "github"
-url    = "https://github.com/stefan-hoeck/idris2-pack"
+url    = "https://github.com/idris-community/idris2-pack"
 commit = "fetch-latest:main"
 ipkg   = "example1/chem-formula/chem-formula-example.ipkg"
 ```
