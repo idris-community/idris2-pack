@@ -1,201 +1,295 @@
 module Text.Smiles.Parser
 
 import Chem.Elem
-import Data.BitMap
-import Data.Maybe
-import Data.String
-import Text.Parser.Util
+import Data.Finite
+import Derive.Prelude
+import Syntax.T1
+import Text.ILex
+import Text.ILex.State.Derive
 import Text.Smiles.Types
 
 %default total
+%language ElabReflection
 
 --------------------------------------------------------------------------------
---          Types
+-- Utilities
 --------------------------------------------------------------------------------
 
-public export
-data DotOrBond = B Bond | Dot | NoDOB
+%inline
+drop : List a -> List a
+drop (_::t) = t
+drop []     = []
+
+%inline
+doubleHead : List a -> List a
+doubleHead l@(h::_) = h::l
+doubleHead []       = []
 
 public export
-data Err : Type where
-  EndOfInput             : Err
-  ExpectedAtom           : Err
-  ExpectedClosingBracket : Err
-  ExpectedElement        : Err
-  UnexpectedCP           : Err
-  UnexpectedOP           : Err
-  InvalidRingNr          : String -> Err
+data SmilesErr : Type where
+  RingBondMismatch   : SmilesErr
+  UnclosedRing       : SmilesErr
+  ManyEntries        : SmilesErr
 
-||| An atom paired with its node index
-public export
-record BAtom where
-  constructor MkBAtom
-  node : Node
-  atom : OrgSubset
+export
+Interpolation SmilesErr where
+  interpolate RingBondMismatch = "Ring bonds do not match"
+  interpolate UnclosedRing     = "Unclosed ring"
+  interpolate ManyEntries      = "More than one molecule"
 
-||| An atom with a ring bond
-public export
-record RAtom where
-  constructor MkRAtom
-  atom : BAtom
-  bond : Maybe Bond
+%runElab derive "SmilesErr" [Eq,Show]
 
 public export
+0 SmilesParseErr : Type
+SmilesParseErr = ParseError SmilesErr
+
+data DOB : Type where
+  No  : DOB
+  Dot : DOB
+  Bnd : Bond -> DOB
+
+record RingInfo where
+  constructor R
+  start : Nat
+  nr    : RingNr
+  atom  : OrgSubset
+  bond  : Maybe Bond
+  pos   : BytePos
+
+record AtomInfo where
+  constructor A
+  node  : Nat
+  atom  : OrgSubset
+
 record ST where
-  constructor MkST
-  node  : Node
-  atom  : BAtom
-  stack : List BAtom
-  rings : BitMap RAtom
-  mol   : SmilesMol
+  constructor S
+  cnt    : Nat
+  stck   : List AtomInfo
+  atoms  : SnocList OrgSubset
+  bonds  : List (Nat,Nat,Bond)
+  rings  : List RingInfo
 
-public export
-data Result : Type where
-  End   : (result : Graph Bond OrgSubset) -> Result
-  Stuck : Err -> List Char -> Result
+empty : ST
+empty = S 0 [] [<] [] []
 
---------------------------------------------------------------------------------
---          Updating State
---------------------------------------------------------------------------------
+smilesBond : (xa,ya : Bool) -> Bond
+smilesBond True True = Arom
+smilesBond _    _    = Sngl
 
-isAromatic : OrgSubset -> Bool
-isAromatic (OA _)    = True
-isAromatic _         = False
+ringBond : (b,c : Maybe Bond) -> (x,y : OrgSubset) -> Maybe Bond
+ringBond Nothing Nothing   x y = Just $ smilesBond (isArom x) (isArom y)
+ringBond Nothing (Just x)  _ _ = Just x
+ringBond (Just x) Nothing  _ _ = Just x
+ringBond (Just x) (Just y) _ _ = if x == y then Just x else Nothing
 
-addBond' : Bond -> Node -> Node -> SmilesMol -> SmilesMol
-addBond' b n1 n2 mol = case mkEdge n1 n2 of
-  Just e  => insEdge (MkLEdge e b) mol
-  Nothing => mol
+lookupRing : RingNr -> List RingInfo -> Maybe RingInfo
+lookupRing r []      = Nothing
+lookupRing r (x::xs) = case compare r (nr x) of
+  LT => Nothing
+  EQ => Just x
+  GT => lookupRing r xs
 
-addBond : Maybe Bond -> BAtom -> BAtom -> SmilesMol -> SmilesMol
-addBond m (MkBAtom n1 a1) (MkBAtom n2 a2) mol =
-  let b = fromMaybe (if isAromatic a1 && isAromatic a2 then Arom else Sngl) m
-   in addBond' b n1 n2 mol
+insert : RingInfo -> List RingInfo -> List RingInfo
+insert r []      = [r]
+insert r (x::xs) = if r.nr < x.nr then r::x::xs else x::insert r xs
 
-addRing : Maybe Bond -> RingNr -> ST -> ST
-addRing b1 r (MkST n a1 s rs g) =
-  let k = cast {to = Key} r.value
-   in case lookup k rs of
-        Nothing              => MkST n a1 s (insert k (MkRAtom a1 b1) rs) g
-        Just (MkRAtom a2 b2) =>
-          MkST n a1 s (delete k rs) $ addBond (b1 <|> b2) a1 a2 g
+delete : RingNr -> List RingInfo -> List RingInfo
+delete r []      = []
+delete r (x::xs) = if r == x.nr then xs else x::delete r xs
 
---------------------------------------------------------------------------------
---          Atoms
---------------------------------------------------------------------------------
+ringBondMismatch : Ring -> BytePos -> BBErr SmilesErr
+ringBondMismatch r p =
+ let bs := BB p $ incLen (length "\{r}") p
+  in B (Custom RingBondMismatch) bs
 
-digs : (cs : List Char) -> ResI cs Err $ String
-digs cs = mapResI pack $ takeWhile isDigit cs
+toEdges : {n : _} -> List (Nat,Nat,b) -> List (Edge n b)
+toEdges xs = mapMaybe (\(x,y,z) => tryFromNat x y z) xs
 
-atom : (cs : List Char) -> ResS cs Err OrgSubset
-atom ('C'::'l'::t) = y t Cl
-atom ('C'     ::t) = y t C
-atom ('c'     ::t) = y t (OA CArom)
-atom ('N'     ::t) = y t N
-atom ('n'     ::t) = y t (OA NArom)
-atom ('O'     ::t) = y t O
-atom ('o'     ::t) = y t (OA OArom)
-atom ('F'     ::t) = y t F
-atom ('B'::'r'::t) = y t Br
-atom ('S'     ::t) = y t S
-atom ('s'     ::t) = y t (OA SArom)
-atom ('P'     ::t) = y t P
-atom ('p'     ::t) = y t (OA PArom)
-atom ('I'     ::t) = y t I
-atom ('B'     ::t) = y t B
-atom ('b'     ::t) = y t (OA BArom)
-atom cs            = N ExpectedAtom
+toGraph : ST -> Either (BBErr SmilesErr) SmilesMol
+toGraph (S _ _ a b [])                  =
+  Right $ G _ (mkGraphL (a <>> []) (toEdges b))
+toGraph (S _ _ _ _ (R x r _ b p ::_)) =
+ let bs := BB p p in Left $ B (Custom UnclosedRing) bs
 
---------------------------------------------------------------------------------
---          Rings and Bonds
---------------------------------------------------------------------------------
+atomWithBond : Bond -> OrgSubset -> ST -> ST
+atomWithBond b a2 (S c (A n _::ss) sa bs rs) =
+  let c2  := S c
+      bs2 := (n,c2,b) :: bs
+      st2 := A c2 a2 :: ss
+   in S c2 st2 (sa:<a2) bs2 rs
+atomWithBond b a2 st = st
 
-bnd : (cs : List Char) -> ResI cs Err (Maybe Bond)
-bnd ('='  :: t) = y t (Just Dbl)
-bnd ('-'  :: t) = y t (Just Sngl)
-bnd (':'  :: t) = y t (Just Arom)
-bnd ('#'  :: t) = y t (Just Trpl)
-bnd ('$'  :: t) = y t (Just Quad)
-bnd ('/'  :: t) = y t Nothing
-bnd ('\\' :: t) = y t Nothing
-bnd cs         = y cs Nothing
+plainAtom : OrgSubset -> ST -> ST
+plainAtom a2 (S c (A n a::ss) sa bs rs) =
+  let c2  := S c
+      bs2 := (n,c2, smilesBond (isArom a) (isArom a2)) :: bs
+      st2 := A c2 a2 :: ss
+   in S c2 st2 (sa:<a2) bs2 rs
+plainAtom a2 st = st
 
-dob : (cs : List Char) -> ResI cs Err DotOrBond
-dob ('.' :: t) = y t Dot
-dob cs         = mapResI (maybe NoDOB B) $ bnd cs
+dottedAtom : OrgSubset -> ST -> ST
+dottedAtom a1 (S c st sa bs rs) =
+  S (S c) (A (S c) a1 :: st) (sa:<a1) bs rs
 
-ringNr : (cs : List Char) -> ResS cs Err RingNr
-ringNr ('%'::d1::d2::t) =
-  let ds = pack [d1,d2]
-   in maybe (N $ InvalidRingNr ("%" ++ ds)) (y t) $ read ds
-ringNr (d          ::t) =
-  let ds = singleton d
-   in maybe (N $ InvalidRingNr ds) (y t) $ read ds
-ringNr []               = N $ InvalidRingNr ""
+addRing : BytePos -> Ring -> ST -> Either (BBErr SmilesErr) ST
+addRing p (R r mb1) st =
+  case st.stck of
+    A n1 a1::_ => case lookupRing r st.rings of
+      Just (R n2 nr a2 mb2 p) => case ringBond mb1 mb2 a1 a2 of
+        Just b  => Right $ {bonds $= ((n1,n2,b)::), rings $= delete r} st
+        Nothing => Left (ringBondMismatch (R r mb1) p)
+      Nothing => Right $ {rings $= insert (R n1 r a1 mb1 p)} st
+    [] => Right st -- impossible
 
 --------------------------------------------------------------------------------
 --          Parser
 --------------------------------------------------------------------------------
 
-headAlpha : List Char -> Bool
-headAlpha (c :: _) = isAlpha c || c == '['
-headAlpha _        = False
+export
+record SSTCK (q : Type) where
+  constructor SS
+  bufSize_    : Nat
+  prev_       : ByteString
+  cur_        : IBuffer bufSize_
+  prevOffset_ : Nat
+  curOffset_  : Nat
+  from_       : Ref q (LTENat bufSize_)
+  till_       : Ref q (LTENat bufSize_)
+  positions_  : Ref q (SnocList BytePos)
+  st          : Ref q ST
+  dob         : Ref q DOB
+  error_      : Ref q (Maybe $ BBErr SmilesErr)
+  stack_      : Ref q (SnocList SmilesMol)
 
-rngs : (cs : List Char) -> (0 _ : SuffixAcc cs) -> ST -> ResI cs Err ST
-rngs cs1 (Access rec) st =
-  if headAlpha cs1 then y cs1 st
-  else
-    let Y b   cs2 p2 = bnd cs1
-        Y r   cs3 p3 = ringNr cs2 | N _ => y cs1 st
-        Y res cs4 p4 = rngs cs3 (rec cs3 $ p3 ~> p2) (addRing b r st)
-     in Y res cs4 $ weaken $ p4 ~> p3 ~> p2
+%runElab derive "SSTCK" [HasBytes, HasBBErr, HasStack]
 
-atm' : (cs : List Char) -> DotOrBond -> OrgSubset -> ST -> ResI cs Err ST
-atm' cs dob a (MkST n a1 s rs g) =
-  let a2 = MkBAtom n a
-      g2 = insNode n a g
-      g3 = case dob of
-             NoDOB => addBond Nothing  a1 a2 g2
-             B b   => addBond (Just b) a1 a2 g2
-             Dot   => g2
-   in rngs cs (ssAcc cs) (MkST (n+1) a2 s rs g3)
+init : (n : Nat) -> IBuffer n -> F1 q (SSTCK q)
+init n buf = T1.do
+  rf  <- ref1 (first n)
+  rt  <- ref1 (first n)
+  ps  <- ref1 [<]
+  s   <- ref1 empty
+  db  <- ref1 Dot
+  er  <- ref1 Nothing
+  st  <- ref1 [<]
+  pure (SS n empty buf 0 0 rf rt ps s db er st)
 
-atm : (cs : List Char) -> ST -> ResS cs Err ST
-atm cs1 st =
-  if headAlpha cs1
-     then
-       let Y a   cs2 p2 = atom cs1 | N err => N err
-           Y st2 cs3 p3 = atm' cs2 NoDOB a st
-        in Y st2 cs3 $ p3 ~> p2
-     else
-       let Y b   cs2 p2 = dob cs1
-           Y a   cs3 p3 = atom cs2 | N err => N err
-           Y st2 cs4 p4 = atm' cs3 b a st
-        in Y st2 cs4 $ p4 ~> p3 ~> p2
+%runElab deriveParserState "SSz" "SST"
+  [ "Chain", "NewBranch", "SRing", "Closed", "Err", "Atom"
+  ]
 
-prs : (cs : List Char) -> (0 _ : SuffixAcc cs) -> (st : ST) -> Result
-prs cs (Access rec) st =
-  case atm cs st of
-    Y st2 cs2 p2 => prs cs2 (rec cs2 p2) st2
-    N err => case cs of
-      '(' :: t => case atm t $ {stack $= (st.atom ::)} st of
-         Y st2 cs2 p2 => prs cs2 (rec cs2 $ Cons p2) st2
-         N err2       => Stuck err2 t
+endGraph : SSTCK q -> F1 q (Maybe (BBErr SmilesErr))
+endGraph sk = T1.do
+  st    <- replace1 sk.st empty
+  write1 sk.dob Dot
+  let Right g := toGraph st | Left err => pure (Just err)
+  [<] <- replace1 sk.positions_ [<]
+    | _:<p => pure $ Just (B (Unclosed "(") (BB p p))
+  case g.order of
+    0 => pure Nothing
+    _ => push1 sk.stack_ g >> pure Nothing
 
-      ')' :: t => case st.stack of
-        a :: as => prs t (rec t cons1) ({stack := as, atom := a} st)
-        Nil     => Stuck UnexpectedCP (')' :: t)
+onAtom : OrgSubset -> Step1 q SSz SSTCK
+onAtom a = \sk,t =>
+ let s # t := read1 sk.st t
+  in case read1 sk.dob t of
+       No    # t => writeAs sk.st (plainAtom a s) SRing t
+       Bnd b # t =>
+        let _ # t := write1 sk.dob No t
+         in writeAs sk.st (atomWithBond b a s) SRing t
+       Dot # t  =>
+        let _ # t := write1 sk.dob No t
+         in writeAs sk.st (dottedAtom a s) SRing t
 
-      []       =>
-        if null (st.rings) && null (st.stack) then End st.mol
-        else Stuck EndOfInput []
-      _        => Stuck err cs
+onRing : Ring -> Step1 q SSz SSTCK
+onRing r = \sk,t =>
+  let p # t := startPos t
+      s # t := read1 sk.st t
+   in case addRing p r s of
+        Right s2 => writeAs sk.st s2 SRing t
+        Left  x  => failWith x Err t
+
+atom : List (RExp True, Step q SSz SSTCK)
+atom = vals interpolate onAtom values
+
+ring : List (RExp True, Step q SSz SSTCK)
+ring = vals interpolate onRing values
+
+bond : List (RExp True, Step q SSz SSTCK)
+bond = step '.' dot :: vals interpolate wrt values
+  where
+    %inline wrt   : Bond -> Step1 q SSz SSTCK
+    wrt b = \sk,t => writeAs sk.dob (Bnd b) Atom t
+
+    dot : (k : SSTCK q) => F1 q SST
+    dot = writeAs k.dob Dot Atom
+
+openClose : List (RExp True, Step q SSz SSTCK)
+openClose = [opn '(' op, close ')' cls]
+  where
+    op,cls : (k : SSTCK q) => F1 q SST
+    op = read1 k.st >>= \s => writeAs k.st ({stck $= doubleHead} s) NewBranch
+    cls = read1 k.st >>= \s => writeAs k.st ({stck $= drop} s) Closed
+
+space : List (RExp True, Step q SSz SSTCK)
+space = [bytes (plus $ oneof [' ', '\t']) (const end), step nl end]
+  where
+    nl : RExp True
+    nl = "\r\n" <|> '\n' <|> '\r'
+
+    end : (sk : SSTCK q) => F1 q SST
+    end = T1.do
+      Nothing <- endGraph sk | Just x => failWith x Err
+      pure Chain
+
+smilesTrans : Lex1 q SSz SSTCK
+smilesTrans =
+  lex1
+    [ E Chain     $ dfa (atom ++ space)
+    , E Atom      $ dfa atom
+    , E SRing     $ dfa (atom ++ ring ++ bond ++ openClose ++ space)
+    , E NewBranch $ dfa (atom ++ bond)
+    , E Closed    $ dfa (atom ++ bond ++ openClose ++ space)
+    ]
+
+smilesErr : Arr32 SSz (SSTCK q -> F1 q (BBErr SmilesErr))
+smilesErr = arr32 SSz (unexpected []) []
+
+smilesEOI :
+     SST
+  -> SSTCK q
+  -> F1 q (Either (BBErr SmilesErr) (List SmilesMol))
+smilesEOI st sk =
+  case st == Chain || st == SRing || st == Closed of
+    False => arrFail SSTCK smilesErr st sk
+    True  => endGraph sk >>= \case
+      Just x  => pure (Left x)
+      Nothing => getList sk.stack_ >>= pure . Right
+
+public export
+smiles : P1 q (BBErr SmilesErr) (List SmilesMol)
+smiles = P Chain init smilesTrans snocChunk smilesErr smilesEOI
+
+||| Parses a list of smiles codes separated by whitespace
+export %inline
+parseSmiles : Origin -> String -> Either SmilesParseErr (List SmilesMol)
+parseSmiles = parseString smiles
+
+test : String -> IO ()
+test s =
+  case parseSmiles Virtual s of
+    Right x => for_ x $ \(G _ g) => putStrLn (pretty interpolate interpolate g)
+    Left x  => putStrLn "\{x}"
 
 export
-parse : String -> Result
-parse "" = End empty
-parse s  = case atom (unpack s) of
-  N err    => Stuck err (unpack s)
-  Y a cs _ =>
-    let Y st cs2 _ = rngs cs (ssAcc cs) (MkST 1 (MkBAtom 0 a) Nil empty (insNode 0 a empty))
-     in prs cs2 (ssAcc cs2) st
+readSmilesFrom : Origin -> String -> Either SmilesParseErr SmilesMol
+readSmilesFrom o s =
+  case parseSmiles o s of
+    Left  x   => Left x
+    Right []  => Right (G 0 empty)
+    Right [g] => Right g
+    Right _   => Left (toParseError o s (B (Custom ManyEntries) NoBounds))
+
+export %inline
+readSmiles : String -> Either SmilesParseErr SmilesMol
+readSmiles = readSmilesFrom Virtual

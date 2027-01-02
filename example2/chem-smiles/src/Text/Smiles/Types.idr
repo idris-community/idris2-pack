@@ -3,11 +3,15 @@
 module Text.Smiles.Types
 
 import Chem.Elem
-import Data.Prim.Bits8
-import public Data.Graph.Indexed
+import Data.Refined.Bits8
 import Data.String
+import Derive.Finite
+import Derive.Prelude
+import Derive.Refined
+import public Data.Graph.Indexed
 
 %default total
+%language ElabReflection
 
 --------------------------------------------------------------------------------
 --          Atoms
@@ -16,45 +20,31 @@ import Data.String
 public export
 data SubsetAromatic = BArom | CArom | NArom | OArom | SArom | PArom
 
-public export
-Eq SubsetAromatic where
-  CArom == CArom = True
-  BArom == BArom = True
-  NArom == NArom = True
-  OArom == OArom = True
-  SArom == SArom = True
-  PArom == PArom = True
-  _     == _     = False
-
-
-public export
-data Aromatic = SA SubsetAromatic | SeArom | AsArom
-
-public export
-Eq Aromatic where
-  SA x   == SA y   = x == y
-  SeArom == SeArom = True
-  AsArom == AsArom = True
-  _      == _      = False
-
+%runElab derive "SubsetAromatic" [Show,Eq,Ord,Finite]
 
 public export
 data OrgSubset = B | C | N | O | F | P | S | Cl | Br | I | OA SubsetAromatic
 
-public export
-Eq OrgSubset where
-  C    == C    = True
-  O    == O    = True
-  N    == N    = True
-  F    == F    = True
-  P    == P    = True
-  S    == S    = True
-  Cl   == Cl   = True
-  Br   == Br   = True
-  I    == I    = True
-  B    == B    = True
-  OA x == OA y = True
-  _    == _    = False
+%runElab derive "OrgSubset" [Show,Eq,Ord,Finite]
+
+export
+isArom : OrgSubset -> Bool
+isArom (OA _) = True
+isArom _      = False
+
+export
+Interpolation SubsetAromatic where
+  interpolate BArom = "b"
+  interpolate CArom = "c"
+  interpolate NArom = "n"
+  interpolate OArom = "o"
+  interpolate SArom = "s"
+  interpolate PArom = "p"
+
+export
+Interpolation OrgSubset where
+  interpolate (OA x) = interpolate x
+  interpolate x      = show x
 
 --------------------------------------------------------------------------------
 --          Bonds
@@ -64,30 +54,46 @@ public export
 record RingNr where
   constructor MkRingNr
   value : Bits8
-  0 prf : value < 100
+  {auto 0 prf : value < 100}
+
+%runElab derive "RingNr" [Show,Eq,Ord,RefinedInteger]
 
 export
-refine : Bits8 -> Maybe RingNr
-refine m = case comp m 100 of
-  LT _ _ _ => Just $ MkRingNr m %search
-  _        => Nothing
+Interpolation RingNr where
+  interpolate (MkRingNr x) =
+    case x < 10 of
+      True  => show x
+      False => "%" ++ show x
 
 export
-read : String -> Maybe RingNr
-read s = parsePositive s >>= refine
+Finite RingNr where
+  values = mapMaybe refineRingNr [0..99]
 
 public export
 data Bond = Sngl | Arom | Dbl | Trpl | Quad
 
-public export
-Eq Bond where
-  Sngl == Sngl = True
-  Arom == Arom = True
-  Dbl  == Dbl  = True
-  Trpl == Trpl = True
-  Quad == Quad = True
-  _    == _    = False
+%runElab derive "Bond" [Show,Eq,Ord,Finite]
 
+export
+Interpolation Bond where
+  interpolate Sngl = "-"
+  interpolate Arom = ":"
+  interpolate Dbl  = "="
+  interpolate Trpl = "#"
+  interpolate Quad = "$"
+
+public export
+record Ring where
+  constructor R
+  ring   : RingNr
+  bond   : Maybe Bond
+
+%runElab derive "Ring" [Show,Eq,Finite]
+
+export
+Interpolation Ring where
+  interpolate (R r (Just b)) = "\{b}\{r}"
+  interpolate (R r Nothing)  = "\{r}"
 
 public export
 SmilesMol : Type
